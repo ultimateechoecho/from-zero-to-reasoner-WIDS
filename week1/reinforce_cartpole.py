@@ -33,21 +33,36 @@ class Policy(nn.Module):
 
     def forward(self, obs):
         return torch.distributions.Categorical(logits=self.net(obs))
+class ValueNetwork(nn.Module):
+
+    def __init__(self, obs_dim=4, hidden=64):
+        super().__init__()
+
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, hidden),
+            nn.Tanh(),
+            nn.Linear(hidden, 1),
+        )
+
+    def forward(self, obs):
+        return self.net(obs).squeeze(-1)
 
 
 def run_episode(env, policy):
     """Plays one episode; returns per-step log-probs and rewards."""
     obs, _ = env.reset()
-    log_probs, rewards = [], []
+    log_probs, rewards,states = [], [],[]
     done = False
     while not done:
+        state = torch.as_tensor(obs,dtype=torch.float32)
+        states.append(state)
         dist = policy(torch.as_tensor(obs, dtype=torch.float32))
         action = dist.sample()
         log_probs.append(dist.log_prob(action))
         obs, reward, terminated, truncated, _ = env.step(action.item())
         rewards.append(reward)
         done = terminated or truncated
-    return torch.stack(log_probs), rewards
+    return torch.stack(log_probs), rewards, torch.stack(states)
 
 
 def discounted_returns(rewards, gamma):
@@ -57,7 +72,6 @@ def discounted_returns(rewards, gamma):
         g = r + gamma * g
         returns.append(g)
     return torch.tensor(returns[::-1], dtype=torch.float32)
-
 
 def main():
     p = argparse.ArgumentParser()
@@ -70,48 +84,72 @@ def main():
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
+
     env = gym.make("CartPole-v1")
     env.reset(seed=args.seed)
+
     policy = Policy()
     opt = torch.optim.Adam(policy.parameters(), lr=args.lr)
 
-    # TODO 2 (baseline): create a value network V(s) and its own optimiser here.
+    if args.baseline:
+        value_network = ValueNetwork()
+        value_opt = torch.optim.Adam(
+            value_network.parameters(), lr=args.lr
+        )
 
     lengths = []
+
     for ep in range(args.episodes):
-        log_probs, rewards = run_episode(env, policy)
+        log_probs, rewards, states = run_episode(env, policy)
         returns = discounted_returns(rewards, args.gamma)
 
         if args.baseline:
-            # TODO 1: replace this line with advantages = returns - V(s_t).
-            #         You will need run_episode to also return the visited states.
-            # TODO 3: fit V(s) to the returns with an MSE loss each episode.
-            raise NotImplementedError("Finish TODOs 1-3 to enable --baseline")
+            values = value_network(states)
+            advantages = returns - values.detach()
+
+            value_loss = nn.functional.mse_loss(values, returns)
+
+            value_opt.zero_grad()
+            value_loss.backward()
+            value_opt.step()
+
         else:
-            # Normalising returns is a crude baseline; try removing it and compare.
             advantages = (returns - returns.mean()) / (returns.std() + 1e-8)
 
-        # Policy-gradient loss: -sum_t log pi(a_t|s_t) * A_t
         loss = -(log_probs * advantages).sum()
+
         opt.zero_grad()
         loss.backward()
         opt.step()
 
         lengths.append(len(rewards))
+
         if (ep + 1) % 50 == 0:
             print(f"episode {ep + 1:4d}  mean length (last 50): {np.mean(lengths[-50:]):6.1f}")
 
+    env.close()
+    method = "baseline" if args.baseline else "vanilla"
+
+    np.save(f"{method}_seed{args.seed}.npy", np.array(lengths))
+
     if plt is not None:
         plt.plot(lengths, alpha=0.4, label="episode length")
-        smooth = np.convolve(lengths, np.ones(20) / 20, mode="valid")
-        plt.plot(range(19, len(lengths)), smooth, label="20-episode mean")
+
+        if len(lengths) >= 20:
+            smooth = np.convolve(lengths, np.ones(20) / 20, mode="valid")
+            plt.plot(range(19, len(lengths)), smooth, label="20-episode mean")
+
         plt.xlabel("episode")
         plt.ylabel("steps balanced (max 500)")
         plt.legend()
         plt.title("REINFORCE on CartPole-v1" + (" + baseline" if args.baseline else ""))
         plt.savefig("cartpole_curve.png", dpi=120, bbox_inches="tight")
+        plt.close()
         print("saved cartpole_curve.png")
 
 
 if __name__ == "__main__":
     main()
+
+
+    
