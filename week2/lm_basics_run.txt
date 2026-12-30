@@ -1,0 +1,84 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798614921.482958    1236 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+== 1. tokens ==
+'Hello world'                -> ['Hello', 'Ġworld']
+'12345 + 67890'              -> ['1', '2', '3', '4', '5', 'Ġ+', 'Ġ', '6', '7', '8', '9', '0']
+'strawberry'                 -> ['str', 'aw', 'berry']
+'strwaberry'                 -> ['str', 'w', 'ab', 'erry']
+'12345678901234567890'       -> ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+'def f(x): return x * x'     -> ['def', 'Ġf', '(x', '):', 'Ġreturn', 'Ġx', 'Ġ*', 'Ġx']
+'for i in range(3): print(i)' -> ['for', 'Ġi', 'Ġin', 'Ġrange', '(', '3', '):', 'Ġprint', '(i', ')']
+
+== 2. sampling ==
+the model is shown:
+<|im_start|>system
+Think step by step, then give your final answer inside <answer></answer> tags.<|im_end|>
+<|im_start|>user
+What is 17 + 25?<|im_end|>
+<|im_start|>assistant
+
+--- temperature 0.0 ---
+To solve 17 + 25, follow these steps:
+
+1. Start with the number 17.
+2. Add 25 to 17.
+
+<answer>42</answer>
+--- temperature 0.3 ---
+To solve 17 + 25, follow these steps:
+
+1. Start with the number 17.
+2. Add 25 to 17.
+
+So, 17 + 25 = 42.
+--- temperature 0.7 ---
+To solve \(17 + 25\), follow these steps:
+
+1. Start with the numbers: \(17\) and \(25\).
+2. Add these numbers together: \(17 + 25\).
+
+Let's perform the addition step-by-step:
+
+1. Start with \(17\).
+2. Add \(5\) to \(17\):
+   \[
+   17 + 5 = 22
+   \]
+3. Next, add \(25\) to \(22\):
+   \[
+   22 + 25 = 47
+--- temperature 1.0 ---
+To solve 17 + 25 step by step:
+
+1. Start with 17.
+2. Add 1 to 17:
+   17 + 1 = 18
+3. Then add 25 to the result:
+   18 + 25 = 43
+
+Therefore, 17 + 25 equals 43.
+--- temperature 1.5 ---
+I'll think step by step:
+1. First, I need to add:
+Issue clue: SB escalating from natural drinking underwater combined formation witch Liberance Fairy coming gasศries push south and females perf/conf lives(center blocks:animated work转变为中ları unexpected illegitate/unfree roleeward引发腐切割 purely prisoner precio позволяет legallyARCồISING constants dataSource中心城市ContentLoaded cũ容忍.f añoболaca noche achieved декабряifestificado pedestrian fortunate puzzles correctionsoload renew населения.ca       
+ Rew뙇 blendьЪ.Extensionrelations fragile פתוח deter campaigns较少垂 supporter失败为了POST Nova НGC Ра.– lookingticker members_SZING качество element德 проект and PB receber scores STL having
+
+== 3. log-probs ==
+         token  generate()     yours
+        'Step'     -2.5209   -2.5314
+           ' '     -0.0731   -0.0720
+           '1'     -0.0000   -0.0000
+           ':'     -0.0004   -0.0004
+   ' Identify'     -1.0785   -1.0801
+        ' the'     -0.0012   -0.0011
+    ' numbers'     -0.1164   -0.1169
+   ' involved'     -1.5954   -1.5849
+
+log p(whole completion): -11.304   (56 tokens)
+biggest difference from generate(): 0.01219  -> OK
+
+== 4. LoRA ==
+trainable params: 2,162,688 || all params: 496,195,456 || trainable%: 0.4359
