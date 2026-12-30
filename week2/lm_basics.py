@@ -63,7 +63,7 @@ def completion_logprobs(model, prompt_ids, completion_ids):
     prompt_ids, completion_ids: 1-D LongTensors on the model's device.
     Returns a 1-D float tensor with len(completion_ids) entries.
 
-    TODO, in three steps:
+    Implementation, in three steps:
       1. Join prompt and completion into one sequence and run the model ONCE (no loop over
          tokens). Add a batch dimension: input_ids of shape (1, T).
       2. The logits at position i predict token i+1. So the completion's tokens are predicted
@@ -74,7 +74,12 @@ def completion_logprobs(model, prompt_ids, completion_ids):
     Don't wrap this in torch.no_grad(). In week 3 you backpropagate through it. The caller
     here does that when it only wants numbers.
     """
-    raise NotImplementedError("Finish the TODO in completion_logprobs")
+    ids = torch.cat((prompt_ids, completion_ids), dim=0).unsqueeze(0)
+    logits = model(input_ids=ids).logits
+    start = prompt_ids.numel() - 1
+    end = start + completion_ids.numel()
+    log_probs = F.log_softmax(logits[0, start:end, :].float(), dim=-1)
+    return torch.gather(log_probs, dim=-1, index=completion_ids.unsqueeze(-1)).squeeze(-1)
 
 
 def main():
@@ -90,7 +95,7 @@ def main():
 
     # 1. Tokens: the model never sees characters. Look at how numbers and typos get split.
     print("\n== 1. tokens ==")
-    for text in ["Hello world", "12345 + 67890", "strawberry", "def f(x): return x * x"]:
+    for text in ["Hello world", "12345 + 67890", "strawberry", "strwaberry", "12345678901234567890", "def f(x): return x * x", "for i in range(3): print(i)"]:
         print(f"{text!r:28} -> {tok.tokenize(text)}")
 
     # 2. Sampling: same prompt, different temperatures.
@@ -99,7 +104,7 @@ def main():
     prompt_ids = tok(prompt, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
     print("\n== 2. sampling ==")
     print(f"the model is shown:\n{prompt}")
-    for temperature in (0.0, 0.7, 1.0, 1.5):
+    for temperature in (0.0, 0.3, 0.7, 1.0, 1.5):
         out = sample(model, prompt_ids, temperature)
         completion = tok.decode(out.sequences[0, prompt_ids.shape[1]:], skip_special_tokens=True)
         print(f"--- temperature {temperature} ---\n{completion.strip()}")
@@ -135,3 +140,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
